@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -48,6 +49,13 @@ def read_histories():
 
 def get_query(path):
     return parse_qs(urlparse(path).query)
+
+
+def clean_answer(answer):
+    answer = re.sub(r"<think>.*?</think>", "", answer, flags=re.S | re.I).strip()
+    answer = re.sub(r"(?m)^[#]+\s*", "", answer)
+    answer = re.sub(r"\n{3,}", "\n\n", answer)
+    return answer
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -138,7 +146,12 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "role": "system",
                         "content": (
-                            f"{name} 학생({student_id})을 위한 상담을 도와주세요. "
+                            f"당신은 진로와 학업을 상담하는 한국어 상담 선생님입니다. "
+                            f"상담 대상은 {name} 학생(학번 {student_id})입니다. "
+                            "반말이나 과도한 수식어를 사용하지 말고, 자연스러운 존댓말로 답하세요. "
+                            "학생의 상황을 먼저 짧게 공감한 뒤, 구체적인 조언과 실행 가능한 다음 행동을 제시하세요. "
+                            "프로필에 없는 사실을 추측하지 말고, 답변은 간결하고 읽기 쉽게 정리하세요. "
+                            "별표나 마크다운을 반드시 피할 필요는 없으며, 강조가 자연스러울 때만 소량 사용하세요. "
                             "다음은 학생 프로필입니다: "
                             + json.dumps(profile, ensure_ascii=False)
                         ),
@@ -154,6 +167,10 @@ class Handler(BaseHTTPRequestHandler):
                     "model": "qwen3.5:4b",
                     "messages": messages,
                     "stream": False,
+                    "options": {
+                        "temperature": 0.4,
+                        "top_p": 0.9
+                    },
                 }
 
                 request = urllib.request.Request(
@@ -165,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT) as response:
                     ollama = json.loads(response.read().decode("utf-8"))
 
-                answer = ollama.get("message", {}).get("content", "")
+                answer = clean_answer(ollama.get("message", {}).get("content", ""))
                 histories = read_histories()
                 record = histories.get(student_id, {"name": name, "history": []})
                 history = record.get("history", []) if isinstance(record, dict) else []
