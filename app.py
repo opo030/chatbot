@@ -1,7 +1,6 @@
 import json
 import os
 import sqlite3
-import sys
 from datetime import datetime
 
 import requests
@@ -91,13 +90,7 @@ def migrate_legacy_data():
                 INSERT INTO profiles
                 (student_id, name, major, strength, activities, concern, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(student_id) DO UPDATE SET
-                    name=excluded.name,
-                    major=excluded.major,
-                    strength=excluded.strength,
-                    activities=excluded.activities,
-                    concern=excluded.concern,
-                    updated_at=excluded.updated_at
+                ON CONFLICT(student_id) DO NOTHING
                 """,
                 (
                     str(student_id),
@@ -279,24 +272,31 @@ themes = {
     "레인보우": ("#06b6d4", "#7c3aed", "#22d3ee", "#f472b6"),
 }
 
-if "dark" not in st.session_state:
-    st.session_state.dark = False
-if "theme" not in st.session_state:
-    st.session_state.theme = "블루"
+if "theme_select" not in st.session_state:
+    st.session_state.theme_select = st.session_state.get("theme", "블루")
+if "dark_toggle" not in st.session_state:
+    st.session_state.dark_toggle = st.session_state.get("dark", False)
 
-theme = st.sidebar.selectbox("테마", list(themes), index=list(themes).index(st.session_state.theme))
-dark = st.sidebar.toggle("다크 모드", value=st.session_state.dark)
-st.session_state.theme = theme
-st.session_state.dark = dark
+theme = st.session_state.theme_select
+dark = st.session_state.dark_toggle
 primary, primary_dark, brand_a, brand_b = themes[theme]
 
 dark_css = """
-.stApp { background: #111521 !important; color: #edf1fa !important; }
-[data-testid="stSidebar"] { background: #1b2030 !important; }
-[data-testid="stSidebar"] * { color: #edf1fa !important; }
-[data-testid="stChatMessage"] { background: #242a3a !important; }
-[data-testid="stChatInput"] textarea { background: #242a3a !important; color: #edf1fa !important; }
-.profile-card { background: #1b2030 !important; border-color: #30384a !important; }
+.stApp, [data-testid="stHeader"] { background: #101526 !important; color: #edf1fa !important; }
+[data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] p,
+[data-testid="stCheckbox"] label, [data-testid="stCheckbox"] p { color: #e2e8f0 !important; }
+[data-testid="stAlertContentInfo"], [data-testid="stAlertContentInfo"] p { color: #b9ddff !important; }
+.stButton > button, [data-testid="stDownloadButton"] button { background: #253349 !important; color: #d5e7ff !important; border-color: #4d6a91 !important; }
+.stButton > button:hover, [data-testid="stDownloadButton"] button:hover { background: #315887 !important; color: #fff !important; }
+[data-testid="stChatMessage"] { background: #253349 !important; border-radius: 12px; }
+[data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li { color: #edf1fa !important; }
+.st-key-profile_card, .st-key-chat_card { background: #1b2439 !important; border-color: #34405a !important; }
+.st-key-conversation { background: #151e31 !important; border-color: #34405a !important; }
+.welcome-title, .chat-title, .profile-title { color: #f4f6ff !important; }
+.chat-kicker, .welcome-kicker { color: #9ac7ff !important; }
+.welcome-copy, .welcome-tip, .chat-subtitle, .profile-subtitle { color: #becbe0 !important; }
+.welcome-pill { color: #dce7ff !important; background: #293c58 !important; border-color: #405675 !important; }
+.welcome-symbol { background: #304a72 !important; color: #dce8ff !important; }
 """ if dark else ""
 
 st.markdown(
@@ -307,22 +307,36 @@ st.markdown(
         --primary-dark: {primary_dark};
     }}
     .stApp {{
-        background: linear-gradient(135deg, #f7faff 0%, #fff 60%, {brand_a}18 100%);
+        background:
+            radial-gradient(circle at 7% 10%, {brand_a}24 0, transparent 28%),
+            radial-gradient(circle at 95% 85%, {brand_b}19 0, transparent 32%),
+            linear-gradient(135deg, #f7f9ff 0%, #fdfcff 52%, #f2f8ff 100%);
     }}
-    [data-testid="stSidebar"] {{
-        background: rgba(255,255,255,.92);
-        border-right: 1px solid #e8edf5;
+    [data-testid="stMainBlockContainer"] {{
+        max-width: 2000px;
+        width: 100%;
+        padding: 5rem 2rem 2.5rem;
     }}
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2 {{
-        color: {primary-dark};
+    @media (max-width: 700px) {{
+        [data-testid="stMainBlockContainer"] {{ padding: 4.5rem 1rem 2rem; }}
     }}
-    .profile-card {{
-        border: 1px solid #e6ebf4;
-        background: rgba(255,255,255,.88);
-        border-radius: 16px;
-        padding: 16px;
-        margin-bottom: 14px;
-        box-shadow: 0 10px 30px rgba(43,58,102,.06);
+    [data-testid="stHorizontalBlock"] {{
+        align-items: stretch;
+    }}
+    .st-key-profile_card, .st-key-chat_card {{
+        border: 1px solid rgba(210, 219, 237, .85);
+        background: rgba(255, 255, 255, .96);
+        border-radius: 22px;
+        padding: 1.35rem;
+        box-shadow: 0 16px 48px rgba(49, 70, 118, .09);
+    }}
+    .st-key-profile_card {{ border-top: 4px solid {brand_a}; }}
+    .st-key-chat_card {{ border-top: 4px solid {primary}; }}
+    .st-key-conversation {{
+        background: linear-gradient(155deg, #f6f9ff 0%, #fbf9ff 100%);
+        border: 1px solid #e8edfa;
+        border-radius: 18px;
+        padding: 1rem;
     }}
     .brand {{
         display: inline-grid;
@@ -335,20 +349,89 @@ st.markdown(
         font-weight: 800;
         background: linear-gradient(135deg, {brand_a}, {brand_b});
     }}
-    [data-testid="stChatMessage"][data-testid*="user"] {{
-        background: transparent;
+    .profile-title, .chat-title {{
+        color: #202a43;
+        font-size: 1.4rem;
+        font-weight: 800;
+        letter-spacing: -.04em;
+        line-height: 1.25;
+    }}
+    .profile-subtitle, .chat-subtitle {{
+        margin-top: .35rem;
+        color: #75829a;
+        font-size: .84rem;
+        line-height: 1.45;
+    }}
+    .chat-kicker {{
+        color: {primary};
+        font-size: .69rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        margin-bottom: .3rem;
+    }}
+    .welcome {{ text-align: center; padding: 1.4rem .8rem 1rem; }}
+    .welcome-symbol {{
+        display: grid;
+        place-items: center;
+        width: 66px;
+        height: 66px;
+        margin: 0 auto 1rem;
+        border-radius: 22px;
+        background: linear-gradient(145deg, {brand_a}45, {brand_b}36);
+        color: {primary_dark};
+        font-size: 2rem;
+        box-shadow: 0 10px 24px {primary}18;
+    }}
+    .welcome-kicker {{ color: {primary}; font-size: .7rem; font-weight: 800; letter-spacing: .09em; }}
+    .welcome-title {{ color: #25314c; font-size: 1.35rem; font-weight: 800; letter-spacing: -.04em; margin: .4rem 0; }}
+    .welcome-copy {{ color: #6e7b92; font-size: .9rem; line-height: 1.6; }}
+    .welcome-pills {{ display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem; margin: 1rem 0; }}
+    .welcome-pill {{ border: 1px solid #e3eafb; background: #fff; color: #5d7199; border-radius: 999px; padding: .35rem .75rem; font-size: .75rem; font-weight: 650; }}
+    .welcome-tip {{ color: #72819c; font-size: .8rem; line-height: 1.5; }}
+    [data-testid="stChatInput"] {{
+        border: 0;
+    }}
+    [data-testid="stChatInput"] textarea {{
+        border-radius: 14px;
+        font-size: 16px;
+    }}
+    [data-testid="stChatMessage"] {{
+        border-radius: 16px;
+        padding: 14px 16px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(53, 74, 115, .05);
+    }}
+    [data-testid="stChatMessage"]:has([aria-label="Chat message from user"]) {{
+        background: {primary}12;
+    }}
+    [data-testid="stChatMessage"] p, [data-testid="stChatMessage"] li {{
+        font-size: 16px;
+        line-height: 1.7;
+    }}
+    div[data-testid="column"] {{
+        min-width: 0;
+    }}
+    .theme-label {{
+        color: #738097;
+        font-size: 12px;
+        margin-bottom: 4px;
     }}
     .stButton > button {{
-        border-radius: 10px;
-        border: 1px solid {primary}33;
-        color: {primary-dark};
-        background: {primary}12;
-        font-weight: 700;
+        border-radius: 12px;
+        border: 1px solid {primary}2e;
+        color: {primary_dark};
+        background: {primary}0c;
+        font-weight: 650;
     }}
     .stButton > button:hover {{
         border-color: {primary};
         color: white;
         background: {primary};
+    }}
+    @media (max-width: 700px) {{
+        .st-key-quick_choices [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap; gap: .4rem; }}
+        .st-key-quick_choices [data-testid="stColumn"] {{ width: auto !important; flex: 1 1 0 !important; min-width: 0 !important; }}
+        .st-key-quick_choices button {{ font-size: .75rem; padding: .4rem .15rem; }}
     }}
     {dark_css}
     </style>
@@ -359,136 +442,203 @@ st.markdown(
 init_db()
 migrate_legacy_data()
 
-with st.sidebar:
-    st.markdown("## 🎓 학생 상담")
-    student_id = st.text_input("학번", key="student_id_input", placeholder="예: 20101")
-    student_name = st.text_input("이름", key="student_name_input")
+def render_welcome(ready):
+    tip = (
+        "아래에서 주제를 고르거나 궁금한 점을 직접 적어 주세요."
+        if ready else "프로필에 학번과 이름을 입력하면 상담을 시작할 수 있어요."
+    )
+    st.markdown(
+        f"""
+        <div class="welcome">
+            <div class="welcome-symbol">✦</div>
+            <div class="welcome-kicker">나를 위한 상담 공간</div>
+            <div class="welcome-title">오늘은 어떤 이야기를 나눠볼까요?</div>
+            <div class="welcome-copy">작은 고민부터 차근차근, 함께 생각해 봐요.</div>
+            <div class="welcome-pills">
+                <span class="welcome-pill">진로 탐색</span>
+                <span class="welcome-pill">학습 계획</span>
+                <span class="welcome-pill">학교생활</span>
+            </div>
+            <div class="welcome-tip">{tip}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    if student_id and student_name:
+
+left, right = st.columns([1, 2.8], gap="medium")
+
+with left, st.container(border=True, key="profile_card"):
+    st.markdown(
+        "<div class='profile-title'><span class='brand'>S</span> 학생 프로필</div>"
+        "<div class='profile-subtitle'>나를 조금 더 알려주면, 맞춤 상담에 도움이 돼요.</div>",
+        unsafe_allow_html=True,
+    )
+
+    student_id = st.text_input("학번", key="student_id_input", placeholder="예: 20101").strip()
+    if student_id:
         loaded = get_profile(student_id)
-        if "loaded_student" not in st.session_state or st.session_state.loaded_student != student_id:
+        if st.session_state.get("loaded_student") != student_id:
             st.session_state.loaded_student = student_id
-            st.session_state.profile_name = loaded["name"] or student_name
+            st.session_state.profile_name = loaded["name"]
             st.session_state.profile_major = loaded["major"]
             st.session_state.profile_strength = loaded["strength"]
             st.session_state.profile_activities = loaded["activities"]
             st.session_state.profile_concern = loaded["concern"]
-            st.session_state.history_loaded_for = None
 
-        st.markdown('<div class="profile-card">', unsafe_allow_html=True)
+    student_name = st.text_input(
+        "이름", key="profile_name", placeholder="이름을 입력하세요", disabled=not student_id
+    ).strip()
+
+    if student_id:
         major = st.text_input("희망 학과", key="profile_major")
         strength = st.text_input("강점 과목", key="profile_strength")
-        activities = st.text_area("세특 / 동아리 키워드", key="profile_activities", height=90)
-        concern = st.text_area("현재 고민", key="profile_concern", height=90)
-        st.markdown("</div>", unsafe_allow_html=True)
+        activities = st.text_area("세특 / 동아리 키워드", key="profile_activities", height=85)
+        concern = st.text_area("현재 고민", key="profile_concern", height=85)
 
-        if st.button("프로필 저장", use_container_width=True):
-            save_profile(
-                {
-                    "student_id": student_id,
-                    "name": student_name,
-                    "major": major,
-                    "strength": strength,
-                    "activities": activities,
-                    "concern": concern,
-                }
-            )
-            st.success("프로필을 저장했습니다.")
+        col_save, col_load = st.columns(2)
+        with col_save:
+            if st.button("프로필 저장", use_container_width=True):
+                if not student_name:
+                    st.warning("이름을 먼저 입력해 주세요.")
+                else:
+                    save_profile({
+                        "student_id": student_id,
+                        "name": student_name,
+                        "major": major,
+                        "strength": strength,
+                        "activities": activities,
+                        "concern": concern,
+                    })
+                    st.success("프로필을 저장했습니다.")
+        with col_load:
+            if st.button("이전 상담 불러오기", use_container_width=True):
+                if "display_history" not in st.session_state:
+                    st.session_state.display_history = {}
+                st.session_state.display_history[student_id] = get_messages(student_id)
+                st.rerun()
     else:
         major = strength = activities = concern = ""
+        st.caption("학번을 입력하면 프로필을 작성할 수 있습니다.")
 
-    if st.button("이전 상담 불러오기", use_container_width=True):
-        st.session_state.history_loaded_for = student_id
-        st.rerun()
+api_key = get_secret("OPENROUTER_API_KEY")
+model = get_secret("OPENROUTER_MODEL", DEFAULT_MODEL)
 
-    st.markdown("---")
-    api_key = get_secret("OPENROUTER_API_KEY")
-    model = get_secret("OPENROUTER_MODEL", DEFAULT_MODEL)
-    if not api_key:
-        st.warning("OPENROUTER_API_KEY가 필요합니다.")
-
-
-col_title, col_download = st.columns([5, 1])
-with col_title:
-    st.markdown("### <span class='brand'>S</span> 학생 상담 챗봇", unsafe_allow_html=True)
-    st.caption("진로 · 학업 · 학생부 상담")
-
-if student_id and student_name:
-    if st.session_state.get("history_loaded_for") != student_id:
-        st.session_state.history_loaded_for = student_id
-
-    if "display_history" not in st.session_state:
-        st.session_state.display_history = {}
-    if student_id not in st.session_state.display_history:
-        st.session_state.display_history[student_id] = get_messages(student_id)
-
-    history = st.session_state.display_history[student_id]
-
-    with col_download:
-        text = "\n\n".join(
-            f"{'학생' if item['role'] == 'user' else '챗봇'}: {item['content']}"
-            for item in history
+with right, st.container(border=True, key="chat_card"):
+    head_left, head_theme, head_dark, head_download = st.columns([4, 2, 1.2, 1.3])
+    with head_left:
+        st.markdown(
+            "<div class='chat-kicker'>YOUR COUNSELING SPACE</div>"
+            "<div class='chat-title'>학생 상담 챗봇</div>"
+            "<div class='chat-subtitle'>진로 · 학업 · 학교생활, 편하게 이야기해요</div>",
+            unsafe_allow_html=True,
         )
-        st.download_button(
-            "기록 다운로드",
-            data=text,
-            file_name=f"{student_id}_{student_name}_counsel_history.txt",
-            mime="text/plain",
-            use_container_width=True,
-        )
+    with head_theme:
+        st.selectbox("테마", list(themes), key="theme_select", label_visibility="collapsed")
+    with head_dark:
+        st.toggle("다크", key="dark_toggle")
 
-    for item in history:
-        with st.chat_message(item["role"]):
-            st.markdown(item["content"])
-
-    quick_prompts = [
-        "내 세특에 넣을 구체적인 추천 활동과 문장을 제안해줘.",
-        "희망 학과와 활동을 바탕으로 면접 질문을 만들어줘.",
-        "관심 분야와 고민에 맞는 독서 추천과 읽는 이유를 알려줘.",
-        "현실적인 진로 계획과 우선순위를 세워줘.",
-        "내 강점 과목과 성적에 맞는 이번 주 공부 계획표를 만들어줘.",
-        "동아리와 세특 키워드로 이어갈 심화 탐구 주제를 추천해줘.",
-        "생기부에서 보완하면 좋은 활동을 구체적으로 알려줘.",
-        "희망 학과 합격에 필요한 역량과 지금 할 준비를 알려줘.",
-        "시험과 진로 고민 때문에 스트레스가 많아. 현실적인 방법을 알려줘.",
-    ]
-
-    quick_columns = st.columns(3)
-    for index, prompt in enumerate(quick_prompts):
-        if quick_columns[index % 3].button(prompt, key=f"quick_{index}", use_container_width=True):
-            st.session_state.pending_prompt = prompt
-            st.rerun()
-
-    prompt = st.chat_input("궁금한 내용을 편하게 입력하세요")
-    if "pending_prompt" in st.session_state:
-        prompt = st.session_state.pop("pending_prompt")
-
-    if prompt:
-        profile = get_profile(student_id)
+    if student_id and student_name:
+        if "display_history" not in st.session_state:
+            st.session_state.display_history = {}
+        if student_id not in st.session_state.display_history:
+            st.session_state.display_history[student_id] = get_messages(student_id)
         history = st.session_state.display_history[student_id]
-        history.append({"role": "user", "content": prompt})
-        st.session_state.display_history[student_id] = history
-        save_message(student_id, "user", prompt)
 
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        api_messages = [
-            {"role": "system", "content": system_prompt(profile, student_name, student_id)}
-        ]
-        api_messages.extend(
-            {"role": item["role"], "content": item["content"]}
-            for item in history[-20:]
-        )
-
-        with st.chat_message("assistant"):
-            answer = st.write_stream(
-                stream_openrouter(api_key, model, api_messages)
+        with head_download:
+            text = "\n\n".join(
+                f"{'학생' if item['role'] == 'user' else '챗봇'}: {item['content']}"
+                for item in history
+            )
+            st.download_button(
+                "기록 저장",
+                data=text,
+                file_name=f"{student_id}_{student_name}_history.txt",
+                mime="text/plain",
+                use_container_width=True,
             )
 
-        if answer:
-            history.append({"role": "assistant", "content": answer})
+        conversation = st.container(height=420, border=False, key="conversation")
+        with conversation:
+            if not history:
+                render_welcome(ready=True)
+            for item in history:
+                with st.chat_message(item["role"], avatar="👩‍🎓" if item["role"] == "user" else "🤖"):
+                    st.markdown(item["content"])
+
+        st.caption("빠른 상담 주제를 선택하거나 아래에 직접 질문해 보세요.")
+        quick_prompts = [
+            "세특 추천",
+            "면접 질문",
+            "독서 추천",
+            "진로 설계",
+            "학습 계획",
+            "탐구 주제",
+            "생기부 점검",
+            "합격 전략",
+            "마음 돌보기",
+        ]
+        prompt_details = {
+            "세특 추천": "내 세특에 넣을 구체적인 추천 활동과 문장을 제안해줘.",
+            "면접 질문": "희망 학과와 활동을 바탕으로 면접 질문을 만들어줘.",
+            "독서 추천": "관심 분야와 고민에 맞는 독서 추천과 읽는 이유를 알려줘.",
+            "진로 설계": "현실적인 진로 계획과 우선순위를 세워줘.",
+            "학습 계획": "내 강점 과목과 성적에 맞는 이번 주 공부 계획표를 만들어줘.",
+            "탐구 주제": "동아리와 세특 키워드로 이어갈 심화 탐구 주제를 추천해줘.",
+            "생기부 점검": "생기부에서 보완하면 좋은 활동을 구체적으로 알려줘.",
+            "합격 전략": "희망 학과 합격에 필요한 역량과 지금 할 준비를 알려줘.",
+            "마음 돌보기": "시험과 진로 고민 때문에 스트레스가 많아. 현실적인 방법을 알려줘.",
+        }
+
+        with st.container(key="quick_choices"):
+            quick_columns = st.columns(3)
+            for index, label in enumerate(quick_prompts):
+                if quick_columns[index % 3].button(label, key=f"quick_{index}", use_container_width=True):
+                    st.session_state.pending_prompt = prompt_details[label]
+                    st.rerun()
+
+        prompt = st.chat_input("궁금한 내용을 편하게 입력하세요")
+        if "pending_prompt" in st.session_state:
+            prompt = st.session_state.pop("pending_prompt")
+
+        if prompt:
+            profile = get_profile(student_id)
+            history = st.session_state.display_history[student_id]
+            history.append({"role": "user", "content": prompt})
             st.session_state.display_history[student_id] = history
-            save_message(student_id, "assistant", answer)
-else:
-    st.info("왼쪽에서 학번과 이름을 입력하고 이전 상담을 불러오거나 새 상담을 시작하세요.")
+            save_message(student_id, "user", prompt)
+
+            with conversation, st.chat_message("user", avatar="👩‍🎓"):
+                st.markdown(prompt)
+
+            api_messages = [
+                {"role": "system", "content": system_prompt(profile, student_name, student_id)}
+            ]
+            api_messages.extend(
+                {"role": item["role"], "content": item["content"]}
+                for item in history[-20:]
+            )
+
+            if not api_key:
+                answer = "OPENROUTER_API_KEY가 설정되지 않았습니다."
+                with conversation, st.chat_message("assistant", avatar="🤖"):
+                    st.markdown(answer)
+            else:
+                try:
+                    with conversation, st.chat_message("assistant", avatar="🤖"):
+                        answer = st.write_stream(
+                            stream_openrouter(api_key, model, api_messages)
+                        )
+                except Exception as error:
+                    with conversation, st.chat_message("assistant", avatar="🤖"):
+                        st.markdown(f"답변 생성 중 오류가 발생했습니다: {error}")
+                    answer = f"답변 생성 중 오류가 발생했습니다: {error}"
+
+            if answer:
+                history.append({"role": "assistant", "content": answer})
+                st.session_state.display_history[student_id] = history
+                save_message(student_id, "assistant", answer)
+    else:
+        with st.container(height=420, border=False, key="conversation"):
+            render_welcome(ready=False)
+        st.chat_input("학번과 이름을 입력한 뒤 메시지를 보내세요", disabled=True)

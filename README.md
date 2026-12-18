@@ -4,6 +4,8 @@ OpenRouter API and Streamlit based student counseling chatbot.
 
 ## Local execution
 
+Windows에서는 `run_streamlit.bat`를 실행하면 됩니다.
+
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
