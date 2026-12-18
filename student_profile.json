@@ -1,0 +1,18 @@
+{
+  "20107": {
+    "student_id": "20107",
+    "name": "김한결",
+    "major": "컴퓨터공학과",
+    "strength": "수학",
+    "activities": "문제해결",
+    "concern": "어느 대학을 갈수 있나"
+  },
+  "20000": {
+    "student_id": "20000",
+    "name": "ddd",
+    "major": "ss",
+    "strength": "q",
+    "activities": "ew",
+    "concern": "eq"
+  }
+}
